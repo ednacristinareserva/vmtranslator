@@ -91,19 +91,32 @@ py -m unittest discover -s tests -v
 
 Os testes verificam o funcionamento do parser e do codewriter.
 
-**Resultado atual:** 26 testes automatizados aprovados.
+**Resultado atual: 27 testes automatizados aprovados.**
 
 ## 8. Validação
 
-A tradução foi verificada com exemplos de operações aritméticas, lógicas, acesso à memória, controle de fluxo e tradução de diretórios.
+A implementação foi validada por meio de testes automatizados e execução de exemplos no CPU Emulator do Nand2Tetris.
+
+Foram verificados:
+
+- Tradução e execução de operações aritméticas, com o exemplo `SimpleAdd`.
+- Operações de comparação (`eq`, `gt` e `lt`), incluindo valores negativos.
+- Chamadas e retornos de funções (`function`, `call` e `return`), com resultado de soma igual a 15.
+- Geração de arquivo Assembly a partir de múltiplos arquivos VM em um diretório.
 
 Os arquivos Assembly gerados podem ser avaliados utilizando as ferramentas oficiais do Nand2Tetris, como o CPU Emulator.
 
-## 9. Repositório
+## 9. Controle de versão
+
+O projeto utiliza Git e GitHub para controle de versão.
+
+A tag `parte1` identifica a conclusão da primeira etapa do projeto.
+
+## 10. Repositório
 
 [VMTranslator — GitHub](https://github.com/ednacristinareserva/vmtranslator)
 
-## 10. Referências
+## 11. Referências
 
 - [Nand2Tetris — The Elements of Computing Systems](https://www.nand2tetris.org/)
 - [Nand2Tetris — Software Suite](https://www.nand2tetris.org/software)
