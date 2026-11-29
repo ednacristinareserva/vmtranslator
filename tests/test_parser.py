@@ -68,6 +68,49 @@ class TestParser(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.parser.arg2()
 
+    def test_part2_commands(self):
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            suffix=".vm",
+            encoding="utf-8",
+            delete=False
+        ) as temp:
+            temp.write("""
+                label LOOP
+                goto LOOP
+                if-goto END
+                function Main.main 2
+                call Foo.bar 1
+                return
+            """)
+            filename = temp.name
+
+        try:
+            parser = Parser(filename)
+
+            expected = [
+                ("C_LABEL", "LOOP", None),
+                ("C_GOTO", "LOOP", None),
+                ("C_IF", "END", None),
+                ("C_FUNCTION", "Main.main", 2),
+                ("C_CALL", "Foo.bar", 1),
+                ("C_RETURN", None, None)
+            ]
+
+            for command_type, arg1, arg2 in expected:
+                parser.advance()
+
+                self.assertEqual(parser.commandType(), command_type)
+
+                if arg1 is not None:
+                    self.assertEqual(parser.arg1(), arg1)
+
+                if arg2 is not None:
+                    self.assertEqual(parser.arg2(), arg2)
+
+        finally:
+            os.remove(filename)
+
 
 if __name__ == "__main__":
     unittest.main()
