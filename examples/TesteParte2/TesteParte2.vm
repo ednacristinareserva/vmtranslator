@@ -1,0 +1,10 @@
+
+push constant 10
+push constant 10
+eq
+if-goto IGUAL
+push constant 0
+goto FIM
+label IGUAL
+push constant 1
+label FIM

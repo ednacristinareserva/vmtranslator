@@ -11,7 +11,9 @@ class CodeWriter:
             self.should_close = True
 
         self.label_counter = 0
+        self.call_counter = 0
         self.file_name = "Static"
+        self.current_function = ""
 
     def _write(self, code):
         self.output.write(code + "\n")
@@ -20,6 +22,16 @@ class CodeWriter:
         self.file_name = filename.replace("\\", "/").split("/")[-1]
         if self.file_name.endswith(".vm"):
             self.file_name = self.file_name[:-3]
+
+    def _unique_label(self, prefix):
+        label = f"{prefix}.{self.label_counter}"
+        self.label_counter += 1
+        return label
+
+    def _scoped_label(self, label):
+        if self.current_function:
+            return f"{self.current_function}${label}"
+        return f"{self.file_name}${label}"
 
     def writeArithmetic(self, command):
         self._write(f"// {command}")
@@ -36,17 +48,12 @@ class CodeWriter:
                 "and": "M=D&M",
                 "or": "M=D|M"
             }
-
             self._write(operations[command])
 
         elif command in ("neg", "not"):
             self._write("@SP")
             self._write("A=M-1")
-
-            if command == "neg":
-                self._write("M=-M")
-            else:
-                self._write("M=!M")
+            self._write("M=-M" if command == "neg" else "M=!M")
 
         elif command in ("eq", "gt", "lt"):
             self._write("@SP")
@@ -55,31 +62,22 @@ class CodeWriter:
             self._write("A=A-1")
             self._write("D=M-D")
 
-            true_label = f"TRUE_{self.label_counter}"
-            end_label = f"END_{self.label_counter}"
-            self.label_counter += 1
+            true_label = self._unique_label("TRUE")
+            end_label = self._unique_label("END")
 
-            jump_commands = {
-                "eq": "JEQ",
-                "gt": "JGT",
-                "lt": "JLT"
-            }
+            jumps = {"eq": "JEQ", "gt": "JGT", "lt": "JLT"}
 
             self._write(f"@{true_label}")
-            self._write(f"D;{jump_commands[command]}")
-
+            self._write(f"D;{jumps[command]}")
             self._write("@SP")
             self._write("A=M-1")
             self._write("M=0")
-
             self._write(f"@{end_label}")
             self._write("0;JMP")
-
             self._write(f"({true_label})")
             self._write("@SP")
             self._write("A=M-1")
             self._write("M=-1")
-
             self._write(f"({end_label})")
 
         else:
@@ -99,7 +97,6 @@ class CodeWriter:
                 "this": "THIS",
                 "that": "THAT"
             }[segment]
-
             self._write(f"@{base}")
             self._write("D=M")
             self._write(f"@{index}")
@@ -111,8 +108,7 @@ class CodeWriter:
             self._write("D=M")
 
         elif segment == "pointer":
-            address = "THIS" if index == 0 else "THAT"
-            self._write(f"@{address}")
+            self._write("@THIS" if index == 0 else "@THAT")
             self._write("D=M")
 
         elif segment == "static":
@@ -138,7 +134,6 @@ class CodeWriter:
                 "this": "THIS",
                 "that": "THAT"
             }[segment]
-
             self._write(f"@{base}")
             self._write("D=M")
             self._write(f"@{index}")
@@ -153,8 +148,7 @@ class CodeWriter:
             self._write("M=D")
 
         elif segment == "pointer":
-            address = "THIS" if index == 0 else "THAT"
-            self._write(f"@{address}")
+            self._write("@THIS" if index == 0 else "@THAT")
             self._write("D=A")
             self._write("@R13")
             self._write("M=D")
@@ -174,6 +168,126 @@ class CodeWriter:
         self._write("@R13")
         self._write("A=M")
         self._write("M=D")
+
+    def writeLabel(self, label):
+        self._write(f"// label {label}")
+        self._write(f"({self._scoped_label(label)})")
+
+    def writeGoto(self, label):
+        self._write(f"// goto {label}")
+        self._write(f"@{self._scoped_label(label)}")
+        self._write("0;JMP")
+
+    def writeIf(self, label):
+        self._write(f"// if-goto {label}")
+        self._write("@SP")
+        self._write("AM=M-1")
+        self._write("D=M")
+        self._write(f"@{self._scoped_label(label)}")
+        self._write("D;JNE")
+
+    def writeFunction(self, function_name, num_locals):
+        self.current_function = function_name
+        self._write(f"// function {function_name} {num_locals}")
+        self._write(f"({function_name})")
+
+        for _ in range(num_locals):
+            self.writePush("constant", 0)
+
+    def writeCall(self, function_name, num_args):
+        return_label = self._unique_label(
+            f"{self.current_function or self.file_name}$ret"
+        )
+        self._write(f"// call {function_name} {num_args}")
+
+        # Salva o endereço de retorno.
+        self._write(f"@{return_label}")
+        self._write("D=A")
+        self._push_d()
+
+        # Salva LCL, ARG, THIS e THAT.
+        for segment in ("LCL", "ARG", "THIS", "THAT"):
+            self._write(f"@{segment}")
+            self._write("D=M")
+            self._push_d()
+
+        # ARG = SP - 5 - num_args
+        self._write("@SP")
+        self._write("D=M")
+        self._write("@5")
+        self._write("D=D-A")
+        self._write(f"@{num_args}")
+        self._write("D=D-A")
+        self._write("@ARG")
+        self._write("M=D")
+
+        # LCL = SP
+        self._write("@SP")
+        self._write("D=M")
+        self._write("@LCL")
+        self._write("M=D")
+
+        # Salta para a função.
+        self._write(f"@{function_name}")
+        self._write("0;JMP")
+        self._write(f"({return_label})")
+
+    def _push_d(self):
+        self._write("@SP")
+        self._write("A=M")
+        self._write("M=D")
+        self._write("@SP")
+        self._write("M=M+1")
+
+    def writeReturn(self):
+        self._write("// return")
+
+        # FRAME = LCL; RET = *(FRAME - 5)
+        self._write("@LCL")
+        self._write("D=M")
+        self._write("@R13")
+        self._write("M=D")
+
+        self._write("@5")
+        self._write("A=D-A")
+        self._write("D=M")
+        self._write("@R14")
+        self._write("M=D")
+
+        # *ARG = pop()
+        self._write("@SP")
+        self._write("AM=M-1")
+        self._write("D=M")
+        self._write("@ARG")
+        self._write("A=M")
+        self._write("M=D")
+
+        # SP = ARG + 1
+        self._write("@ARG")
+        self._write("D=M+1")
+        self._write("@SP")
+        self._write("M=D")
+
+        # Restaura THAT, THIS, ARG e LCL.
+        for segment in ("THAT", "THIS", "ARG", "LCL"):
+            self._write("@R13")
+            self._write("AM=M-1")
+            self._write("D=M")
+            self._write(f"@{segment}")
+            self._write("M=D")
+
+        # Vai para o endereço de retorno.
+        self._write("@R14")
+        self._write("A=M")
+        self._write("0;JMP")
+
+    def writeInit(self):
+        self._write("// Bootstrap")
+        self._write("@256")
+        self._write("D=A")
+        self._write("@SP")
+        self._write("M=D")
+        self.writeCall("Sys.init", 0)
 
     def close(self):
         if self.should_close:

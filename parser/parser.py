@@ -1,18 +1,14 @@
+
 class Parser:
 
-    # responsável por ler e interpretar comandos VM.
-    # implementação da Parte 1 (Project 07).
-
-
     ARITHMETIC_COMMANDS = {
-        "add", "sub", "neg",
-        "eq", "gt", "lt",
-        "and", "or", "not"
+        "add", "sub", "neg", "eq", "gt",
+        "lt", "and", "or", "not"
     }
 
     MEMORY_SEGMENTS = {
-        "constant", "local", "argument",
-        "this", "that", "temp", "pointer", "static"
+        "constant", "local", "argument", "this",
+        "that", "temp", "pointer", "static"
     }
 
     def __init__(self, filename):
@@ -40,7 +36,6 @@ class Parser:
 
         self.index += 1
         current = self.commands[self.index]
-
         self.tokens = current["tokens"]
         self.line_number = current["line"]
 
@@ -52,35 +47,45 @@ class Parser:
 
         if command in self.ARITHMETIC_COMMANDS:
             if len(self.tokens) != 1:
-                raise ValueError(
-                    f"Comando inválido na linha {self.line_number}."
-                )
+                raise ValueError(f"Comando inválido na linha {self.line_number}.")
             return "C_ARITHMETIC"
 
         if command in ("push", "pop"):
             if len(self.tokens) != 3:
-                raise ValueError(
-                    f"Comando inválido na linha {self.line_number}."
-                )
+                raise ValueError(f"Comando inválido na linha {self.line_number}.")
 
             segment = self.tokens[1]
 
             if segment not in self.MEMORY_SEGMENTS:
-                raise ValueError(
-                    f"Segmento inválido na linha {self.line_number}: {segment}"
-                )
+                raise ValueError(f"Segmento inválido: {segment}")
 
             if command == "pop" and segment == "constant":
-                raise ValueError(
-                    f"Não é permitido pop constant na linha {self.line_number}."
-                )
+                raise ValueError("Não é permitido pop constant.")
 
             self.arg2()
+            return "C_PUSH" if command == "push" else "C_POP"
 
-            if command == "push":
-                return "C_PUSH"
+        if command in ("label", "goto", "if-goto"):
+            if len(self.tokens) != 2:
+                raise ValueError(f"Comando inválido na linha {self.line_number}.")
 
-            return "C_POP"
+            return {
+                "label": "C_LABEL",
+                "goto": "C_GOTO",
+                "if-goto": "C_IF"
+            }[command]
+
+        if command in ("function", "call"):
+            if len(self.tokens) != 3:
+                raise ValueError(f"Comando inválido na linha {self.line_number}.")
+
+            self.arg2()
+            return "C_FUNCTION" if command == "function" else "C_CALL"
+
+        if command == "return":
+            if len(self.tokens) != 1:
+                raise ValueError(f"Comando inválido na linha {self.line_number}.")
+            return "C_RETURN"
 
         raise ValueError(
             f"Comando desconhecido na linha {self.line_number}: {command}"
@@ -89,32 +94,52 @@ class Parser:
     def arg1(self):
         command_type = self.commandType()
 
+        if command_type == "C_RETURN":
+            raise ValueError("arg1() não pode ser chamado com return.")
+
         if command_type == "C_ARITHMETIC":
             return self.tokens[0]
 
         return self.tokens[1]
 
     def arg2(self):
-        if len(self.tokens) != 3 or self.tokens[0] not in ("push", "pop"):
-            raise ValueError("arg2() só pode ser usado com push ou pop.")
+        command = self.tokens[0]
+
+        if command in ("push", "pop"):
+            if len(self.tokens) != 3:
+                raise ValueError("Comando push/pop inválido.")
+            value = self.tokens[2]
+
+        elif command in ("function", "call"):
+            if len(self.tokens) != 3:
+                raise ValueError("Comando function/call inválido.")
+            value = self.tokens[2]
+
+        else:
+            raise ValueError(
+                "arg2() só pode ser usado com push, pop, function ou call."
+            )
 
         try:
-            index = int(self.tokens[2])
+            index = int(value)
         except ValueError:
             raise ValueError(
-                f"Índice inválido na linha {self.line_number}."
+                f"Argumento numérico inválido na linha {self.line_number}."
             )
 
         if index < 0:
             raise ValueError(
-                f"Índice negativo na linha {self.line_number}."
+                f"Argumento negativo na linha {self.line_number}."
             )
 
-        segment = self.tokens[1]
+        if command in ("push", "pop"):
+            segment = self.tokens[1]
 
-        if segment in ("temp", "pointer") and index > (7 if segment == "temp" else 1):
-            raise ValueError(
-                f"Índice fora do limite para {segment} na linha {self.line_number}."
-            )
+            if segment in ("temp", "pointer"):
+                limit = 7 if segment == "temp" else 1
+                if index > limit:
+                    raise ValueError(
+                        f"Índice fora do limite para {segment}."
+                    )
 
         return index
