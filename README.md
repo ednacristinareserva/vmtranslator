@@ -58,7 +58,6 @@ vmtranslator/
 - Retorno de funções com `return`.
 - Inicialização da pilha (bootstrap), com configuração de SP para 256 e chamada de `Sys.init` quando existe `Sys.vm` no diretório.
 - Tradução de múltiplos arquivos `.vm` em um único arquivo `.asm`.
-- Tratamento de variáveis estáticas, mantendo a identificação de cada arquivo VM.
 
 ## 6. Como executar
 
@@ -92,32 +91,36 @@ py -m unittest discover -s tests -v
 
 Os testes verificam o funcionamento do parser e do codewriter.
 
-**Resultado: 27 testes automatizados aprovados.**
+**Resultado atual: 27 testes automatizados aprovados.**
 
 ## 8. Validação
 
-A implementação foi validada por meio de testes automatizados e execução de exemplos no CPU Emulator do Nand2Tetris.
+A validação utiliza os 11 testes oficiais dos Projects 07 e 08 do Nand2Tetris, executados no CPU Emulator. O resultado esperado de cada teste é a mensagem `Comparison ended successfully`.
 
-Foram utilizados os testes oficiais dos projetos 07 e 08:
+### Parte 1 — Project 07
 
-### Projeto 07 — Acesso à memória e operações aritméticas
+| Teste | Funcionalidade | Resultado |
+| --- | --- | --- |
+| SimpleAdd | Soma e empilhamento de constantes | Passou |
+| StackTest | Operações aritméticas e lógicas | Passou |
+| BasicTest | Acesso aos segmentos de memória | Passou |
+| PointerTest | Segmentos pointer, this e that | Passou |
+| StaticTest | Variáveis estáticas | Passou |
 
-1. `SimpleAdd` — operações aritméticas e manipulação da pilha.
-2. `StackTest` — operações aritméticas e lógicas.
-3. `BasicTest` — acesso aos segmentos de memória.
-4. `PointerTest` — utilização dos segmentos `pointer`, `this` e `that`.
-5. `StaticTest` — utilização de variáveis estáticas.
+### Parte 2 — Project 08
 
-### Projeto 08 — Controle de fluxo e chamadas de funções
+| Teste | Funcionalidade | Resultado |
+| --- | --- | --- |
+| BasicLoop | Rótulos e saltos condicionais | Passou |
+| FibonacciSeries | Controle de fluxo e acesso à memória | Passou |
+| SimpleFunction | Declaração e retorno de funções | Passou |
+| NestedCall | Chamadas de funções aninhadas | Passou |
+| FibonacciElement | Recursão, bootstrap e múltiplos arquivos | Passou |
+| StaticsTest | Separação de variáveis estáticas por arquivo | Passou |
 
-6. `BasicLoop` — comandos de controle de fluxo (`label`, `goto` e `if-goto`).
-7. `FibonacciSeries` — controle de fluxo e cálculo da sequência de Fibonacci.
-8. `SimpleFunction` — declaração de funções, variáveis locais, argumentos e retorno.
-9. `NestedCall` — chamadas aninhadas de funções.
-10. `FibonacciElement` — chamadas de funções e cálculo de elementos da sequência de Fibonacci.
-11. `StaticsTest` — variáveis estáticas em diferentes arquivos VM e chamadas de funções.
+**Resultado: 11 de 11 testes oficiais aprovados.**
 
-Os arquivos Assembly gerados são executados no CPU Emulator. A validação dos resultados é realizada por meio da comparação entre os arquivos de saída (`.out`) e os resultados esperados (`.cmp`) disponibilizados nos testes oficiais.
+[CPU Emulator — Nand2Tetris](https://nand2tetris.github.io/web-ide/cpu/)
 
 ## 9. Controle de versão
 
@@ -133,3 +136,7 @@ A tag `parte1` identifica a conclusão da primeira etapa do projeto.
 
 - [Nand2Tetris — The Elements of Computing Systems](https://www.nand2tetris.org/)
 - [Nand2Tetris — Software Suite](https://www.nand2tetris.org/software)
+
+## 12. Vídeo de demonstração
+
+[Assista ao vídeo de demonstração do VMTranslator](https://drive.google.com/file/d/1hbnwxF_xFhOrtdrGKjHExHGs0jCb4txR/view)
